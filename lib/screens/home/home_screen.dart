@@ -37,8 +37,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final modoAtual = AppTheme.modoTema.value;
+    final estaEscuro = modoAtual == ThemeMode.dark ||
+        (modoAtual == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('GestãoCAR')),
+      appBar: AppBar(
+        title: const Text('GestãoCAR'),
+        actions: [
+          IconButton(
+            tooltip: estaEscuro ? 'Tema claro' : 'Tema escuro',
+            icon: Icon(estaEscuro ? Icons.light_mode : Icons.dark_mode),
+            onPressed: () {
+              AppTheme.modoTema.value =
+                  estaEscuro ? ThemeMode.light : ThemeMode.dark;
+            },
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async => _recarregar(),
         child: FutureBuilder<DashboardStats>(
@@ -164,7 +181,8 @@ class _CartaoIndicador extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 valor,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: cor),
+                style: TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.bold, color: cor),
               ),
               Text(titulo, style: const TextStyle(color: Colors.black54)),
             ],
