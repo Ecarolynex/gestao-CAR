@@ -1,0 +1,75 @@
+class Veiculo {
+  final int? id;
+  final int clienteId;
+  final String placa;
+  final String marca;
+  final String modelo;
+  final int ano;
+  final String? cor;
+  final int? quilometragem;
+  final String? observacoes;
+
+  const Veiculo({
+    this.id,
+    required this.clienteId,
+    required this.placa,
+    required this.marca,
+    required this.modelo,
+    required this.ano,
+    this.cor,
+    this.quilometragem,
+    this.observacoes,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'cliente_id': clienteId,
+      'placa': placa,
+      'marca': marca,
+      'modelo': modelo,
+      'ano': ano,
+      'cor': cor,
+      'quilometragem': quilometragem,
+      'observacoes': observacoes,
+    };
+  }
+
+  factory Veiculo.fromMap(Map<String, dynamic> map) {
+    return Veiculo(
+      id: map['id'] as int?,
+      clienteId: map['cliente_id'] as int,
+      placa: map['placa'] as String,
+      marca: map['marca'] as String,
+      modelo: map['modelo'] as String,
+      ano: map['ano'] as int,
+      cor: map['cor'] as String?,
+      quilometragem: map['quilometragem'] as int?,
+      observacoes: map['observacoes'] as String?,
+    );
+  }
+
+  Veiculo copyWith({
+    int? id,
+    int? clienteId,
+    String? placa,
+    String? marca,
+    String? modelo,
+    int? ano,
+    String? cor,
+    int? quilometragem,
+    String? observacoes,
+  }) {
+    return Veiculo(
+      id: id ?? this.id,
+      clienteId: clienteId ?? this.clienteId,
+      placa: placa ?? this.placa,
+      marca: marca ?? this.marca,
+      modelo: modelo ?? this.modelo,
+      ano: ano ?? this.ano,
+      cor: cor ?? this.cor,
+      quilometragem: quilometragem ?? this.quilometragem,
+      observacoes: observacoes ?? this.observacoes,
+    );
+  }
+}
