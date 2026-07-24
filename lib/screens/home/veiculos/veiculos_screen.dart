@@ -17,8 +17,9 @@ class _VeiculosScreenState extends State<VeiculosScreen> {
   final ClienteRepository _clienteRepository = ClienteRepository();
   final TextEditingController _pesquisaController = TextEditingController();
 
+  List<Veiculo> _todosVeiculos = [];
   List<Veiculo> _veiculos = [];
-  Map<int, Cliente> _clientesPorId = {};
+  Map<String, Cliente> _clientesPorId = {};
   bool _carregando = true;
 
   @override
@@ -35,16 +36,31 @@ class _VeiculosScreenState extends State<VeiculosScreen> {
 
   Future<void> _carregarDados() async {
     setState(() => _carregando = true);
-    final termo = _pesquisaController.text.trim();
-    final veiculos =
-        termo.isEmpty ? await _veiculoRepository.listarTodos() : await _veiculoRepository.pesquisar(termo);
+    final veiculos = await _veiculoRepository.listarTodos();
     final clientes = await _clienteRepository.listarTodos();
 
     if (!mounted) return;
     setState(() {
-      _veiculos = veiculos;
+      _todosVeiculos = veiculos;
       _clientesPorId = {for (final c in clientes) if (c.id != null) c.id!: c};
       _carregando = false;
+    });
+    _filtrarLocalmente();
+  }
+
+  /// Filtra a lista já carregada, sem ir ao Firestore de novo — é o que
+  /// mantém a busca instantânea enquanto a pessoa digita.
+  void _filtrarLocalmente() {
+    final termo = _pesquisaController.text.trim().toLowerCase();
+    setState(() {
+      _veiculos = termo.isEmpty
+          ? _todosVeiculos
+          : _todosVeiculos
+              .where((v) =>
+                  v.placa.toLowerCase().contains(termo) ||
+                  v.marca.toLowerCase().contains(termo) ||
+                  v.modelo.toLowerCase().contains(termo))
+              .toList();
     });
   }
 
@@ -107,7 +123,7 @@ class _VeiculosScreenState extends State<VeiculosScreen> {
                 hintText: 'Pesquisar por placa, marca ou modelo',
                 prefixIcon: Icon(Icons.search),
               ),
-              onChanged: (_) => _carregarDados(),
+              onChanged: (_) => _filtrarLocalmente(),
             ),
           ),
           Expanded(

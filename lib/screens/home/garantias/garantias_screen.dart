@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/services/servico_orquestrador.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/garantia.dart';
 import '../../../models/servico.dart';
@@ -20,7 +19,9 @@ class _GarantiasScreenState extends State<GarantiasScreen> {
   final GarantiaRepository _repository = GarantiaRepository();
   final VeiculoRepository _veiculoRepository = VeiculoRepository();
   final ServicoRepository _servicoRepository = ServicoRepository();
+  final TextEditingController _pesquisaController = TextEditingController();
 
+  List<Garantia> _todasGarantias = [];
   List<Garantia> _garantias = [];
   bool _carregando = true;
 
@@ -30,13 +31,36 @@ class _GarantiasScreenState extends State<GarantiasScreen> {
     _carregarGarantias();
   }
 
+  @override
+  void dispose() {
+    _pesquisaController.dispose();
+    super.dispose();
+  }
+
   Future<void> _carregarGarantias() async {
     setState(() => _carregando = true);
     final lista = await _repository.listarTodas();
     if (!mounted) return;
     setState(() {
-      _garantias = lista;
+      _todasGarantias = lista;
       _carregando = false;
+    });
+    _filtrarLocalmente();
+  }
+
+  /// Filtra a lista já carregada, sem ir ao Firestore de novo — é o que
+  /// mantém a busca instantânea enquanto a pessoa digita.
+  void _filtrarLocalmente() {
+    final termo = _pesquisaController.text.trim().toLowerCase();
+    setState(() {
+      _garantias = termo.isEmpty
+          ? _todasGarantias
+          : _todasGarantias
+              .where((g) =>
+                  (g.veiculoDescricao ?? '').toLowerCase().contains(termo) ||
+                  (g.servicoNome ?? '').toLowerCase().contains(termo) ||
+                  g.descricao.toLowerCase().contains(termo))
+              .toList();
     });
   }
 
@@ -94,51 +118,81 @@ class _GarantiasScreenState extends State<GarantiasScreen> {
         onPressed: _abrirFormulario,
         child: const Icon(Icons.add),
       ),
-      body: _carregando
-          ? const Center(child: CircularProgressIndicator())
-          : _garantias.isEmpty
-              ? const Center(child: Text('Nenhuma garantia registrada'))
-              : ListView.builder(
-                  itemCount: _garantias.length,
-                  itemBuilder: (context, index) {
-                    final garantia = _garantias[index];
-                    final config = _configVisualStatus(garantia.status);
-                    return Card(
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: config.cor.withValues(alpha: 0.15),
-                          child: Icon(config.icone, color: config.cor),
-                        ),
-                        title: Text(garantia.veiculoDescricao ?? 'Veículo #${garantia.veiculoId}'),
-                        subtitle: Text(
-                          '${garantia.servicoNome ?? "Serviço"} • Vence em '
-                          '${_formatarData(garantia.dataVencimento)}',
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: config.cor.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                config.rotulo,
-                                style: TextStyle(color: config.cor, fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 20),
-                              onPressed: () => _confirmarExclusao(garantia),
-                            ),
-                          ],
-                        ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _pesquisaController,
+              decoration: InputDecoration(
+                hintText: 'Pesquisar por placa, cliente ou serviço',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _pesquisaController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _pesquisaController.clear();
+                          _filtrarLocalmente();
+                        },
                       ),
-                    );
-                  },
-                ),
+              ),
+              onChanged: (_) => _filtrarLocalmente(),
+            ),
+          ),
+          Expanded(
+            child: _carregando
+                ? const Center(child: CircularProgressIndicator())
+                : _garantias.isEmpty
+                    ? const Center(child: Text('Nenhuma garantia encontrada'))
+                    : ListView.builder(
+                        itemCount: _garantias.length,
+                        itemBuilder: (context, index) {
+                          final garantia = _garantias[index];
+                          final config = _configVisualStatus(garantia.status);
+                          return Card(
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: config.cor.withValues(alpha: 0.15),
+                                child: Icon(config.icone, color: config.cor),
+                              ),
+                              title: Text(garantia.veiculoDescricao ?? 'Veículo #${garantia.veiculoId}'),
+                              subtitle: Text(
+                                '${garantia.servicoNome ?? "Serviço"} • Vence em '
+                                '${_formatarData(garantia.dataVencimento)}',
+                              ),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: config.cor.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      config.rotulo,
+                                      style: TextStyle(
+                                        color: config.cor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, size: 20),
+                                    onPressed: () => _confirmarExclusao(garantia),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -178,7 +232,7 @@ class _FormularioGarantia extends StatefulWidget {
 
 class _FormularioGarantiaState extends State<_FormularioGarantia> {
   final _formKey = GlobalKey<FormState>();
-  final ServicoOrquestrador _orquestrador = ServicoOrquestrador();
+  final GarantiaRepository _repository = GarantiaRepository();
 
   late TextEditingController _descricaoController;
   late TextEditingController _prazoController;
@@ -216,11 +270,19 @@ class _FormularioGarantiaState extends State<_FormularioGarantia> {
     }
     setState(() => _salvando = true);
 
-    await _orquestrador.registrarServicoExecutadoComGarantia(
-      veiculoId: _veiculoSelecionado!.id!,
-      servicoId: _servicoSelecionado!.id!,
-      descricaoGarantia: _descricaoController.text.trim(),
-      prazoValidadeDias: int.parse(_prazoController.text.trim()),
+    final prazoValidadeDias = int.parse(_prazoController.text.trim());
+    final dataInicio = DateTime.now();
+    final dataVencimento = dataInicio.add(Duration(days: prazoValidadeDias));
+
+    await _repository.inserir(
+      Garantia(
+        veiculoId: _veiculoSelecionado!.id!,
+        servicoId: _servicoSelecionado!.id!,
+        descricao: _descricaoController.text.trim(),
+        dataInicio: dataInicio,
+        prazoValidadeDias: prazoValidadeDias,
+        dataVencimento: dataVencimento,
+      ),
     );
 
     if (!mounted) return;

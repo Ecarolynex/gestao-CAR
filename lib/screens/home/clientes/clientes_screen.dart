@@ -14,6 +14,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
   final ClienteRepository _repository = ClienteRepository();
   final TextEditingController _pesquisaController = TextEditingController();
 
+  List<Cliente> _todosClientes = [];
   List<Cliente> _clientes = [];
   bool _carregando = true;
 
@@ -31,14 +32,25 @@ class _ClientesScreenState extends State<ClientesScreen> {
 
   Future<void> _carregarClientes() async {
     setState(() => _carregando = true);
-    final termo = _pesquisaController.text.trim();
-    final lista = termo.isEmpty
-        ? await _repository.listarTodos()
-        : await _repository.pesquisar(termo);
+    final lista = await _repository.listarTodos();
     if (!mounted) return;
     setState(() {
-      _clientes = lista;
+      _todosClientes = lista;
       _carregando = false;
+    });
+    _filtrarLocalmente();
+  }
+
+  /// Filtra a lista já carregada, sem ir ao Firestore de novo — é o que
+  /// mantém a busca instantânea enquanto a pessoa digita.
+  void _filtrarLocalmente() {
+    final termo = _pesquisaController.text.trim().toLowerCase();
+    setState(() {
+      _clientes = termo.isEmpty
+          ? _todosClientes
+          : _todosClientes
+              .where((c) => c.nome.toLowerCase().contains(termo) || c.telefone.contains(termo))
+              .toList();
     });
   }
 
@@ -97,11 +109,11 @@ class _ClientesScreenState extends State<ClientesScreen> {
                         icon: const Icon(Icons.close),
                         onPressed: () {
                           _pesquisaController.clear();
-                          _carregarClientes();
+                          _filtrarLocalmente();
                         },
                       ),
               ),
-              onChanged: (_) => _carregarClientes(),
+              onChanged: (_) => _filtrarLocalmente(),
             ),
           ),
           Expanded(

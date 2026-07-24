@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Servico {
-  final int? id;
+  final String? id;
   final String nome;
   final String? descricao;
   final double valorPadrao;
@@ -13,28 +15,28 @@ class Servico {
     this.tempoEstimadoMinutos,
   });
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toFirestoreMap() {
     return {
-      'id': id,
       'nome': nome,
       'descricao': descricao,
-      'valor_padrao': valorPadrao,
-      'tempo_estimado_minutos': tempoEstimadoMinutos,
+      'valorPadrao': valorPadrao,
+      'tempoEstimadoMinutos': tempoEstimadoMinutos,
     };
   }
 
-  factory Servico.fromMap(Map<String, dynamic> map) {
+  factory Servico.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final dados = doc.data()!;
     return Servico(
-      id: map['id'] as int?,
-      nome: map['nome'] as String,
-      descricao: map['descricao'] as String?,
-      valorPadrao: (map['valor_padrao'] as num).toDouble(),
-      tempoEstimadoMinutos: map['tempo_estimado_minutos'] as int?,
+      id: doc.id,
+      nome: dados['nome'] as String,
+      descricao: dados['descricao'] as String?,
+      valorPadrao: (dados['valorPadrao'] as num).toDouble(),
+      tempoEstimadoMinutos: dados['tempoEstimadoMinutos'] as int?,
     );
   }
 
   Servico copyWith({
-    int? id,
+    String? id,
     String? nome,
     String? descricao,
     double? valorPadrao,

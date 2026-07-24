@@ -1,31 +1,31 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'core/theme/app_theme.dart';
-import 'screens/home/home_screen.dart';
+import 'firebase_options.dart';
+import 'screens/auth/auth_gate.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Configuração do SQLite para Windows/Linux/macOS
-  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  }
-
-  runApp(
-    const GestaoCarApp(),
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Mantém um cache local maior: leituras repetidas da mesma coleção (ex.:
+  // reabrir uma tela) usam o que já está em memória em vez de esperar uma
+  // nova ida ao servidor.
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+  );
+
+  runApp(const GestaoCarApp());
 }
 
 class GestaoCarApp extends StatelessWidget {
-  const GestaoCarApp({
-    super.key,
-  });
+  const GestaoCarApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +38,7 @@ class GestaoCarApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: modo,
-          home: const HomeScreen(),
+          home: const AuthGate(),
         );
       },
     );

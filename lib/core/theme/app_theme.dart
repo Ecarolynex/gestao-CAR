@@ -6,13 +6,12 @@ class AppTheme {
   /// Controla o tema ativo do app (claro / escuro / automático do sistema).
   /// É ouvido pelo MaterialApp em main.dart via ValueListenableBuilder,
   /// então basta atualizar o .value de qualquer tela para trocar o tema.
-  static final ValueNotifier<ThemeMode> modoTema =
-      ValueNotifier(ThemeMode.system);
+  static final ValueNotifier<ThemeMode> modoTema = ValueNotifier(ThemeMode.system);
 
-  // Paleta azul e preto
-  static const Color corPrimaria = Color(0xFF1565C0); // azul
-  static const Color corPrimariaClara = Color(0xFF42A5F5);
-  static const Color corSecundaria = Color(0xFF0D47A1); // azul mais escuro
+  // Paleta azul petróleo (teal-blue escuro, não o azul comum de antes)
+  static const Color corPrimaria = Color(0xFF0E4C5C); // azul petróleo
+  static const Color corPrimariaClara = Color(0xFF3E8496);
+  static const Color corSecundaria = Color(0xFF072B34); // petróleo bem escuro
   static const Color corSucesso = Color(0xFF2E7D32);
   static const Color corAlerta = Color(0xFFF9A825);
   static const Color corErro = Color(0xFFC62828);
@@ -54,16 +53,14 @@ class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: corPrimaria,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
     );
@@ -103,16 +100,14 @@ class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         filled: true,
         fillColor: _pretoCard,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: corPrimariaClara,
           foregroundColor: Colors.black,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
     );

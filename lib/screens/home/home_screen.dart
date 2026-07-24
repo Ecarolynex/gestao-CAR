@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/services/auth_service.dart';
 import '../../core/services/servico_orquestrador.dart';
 import '../../core/theme/app_theme.dart';
+import 'atendimento/atendimento_screen.dart';
+import 'atendimento/orcamentos_screen.dart';
 import 'clientes/clientes_screen.dart';
 import 'garantias/garantias_screen.dart';
 import 'servicos/servicos_screen.dart';
@@ -16,23 +19,69 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ServicoOrquestrador _orquestrador = ServicoOrquestrador();
-  late Future<DashboardStats> _statsFuture;
+  final AuthService _authService = AuthService();
+  late Future<EstatisticasHoje> _statsFuture;
+  DateTimeRange? _periodoSelecionado;
 
   @override
   void initState() {
     super.initState();
-    _statsFuture = _orquestrador.obterEstatisticasDashboard();
+    _statsFuture = _orquestrador.obterEstatisticasHoje();
   }
 
   void _recarregar() {
     setState(() {
-      _statsFuture = _orquestrador.obterEstatisticasDashboard();
+      final periodo = _periodoSelecionado;
+      _statsFuture = periodo == null
+          ? _orquestrador.obterEstatisticasHoje()
+          : _orquestrador.obterEstatisticasPorPeriodo(periodo.start, periodo.end);
     });
+  }
+
+  Future<void> _abrirSeletorPeriodo() async {
+    final selecionado = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: _periodoSelecionado,
+      helpText: 'Selecione o período',
+    );
+    if (selecionado != null) {
+      setState(() => _periodoSelecionado = selecionado);
+      _recarregar();
+    }
+  }
+
+  void _voltarParaHoje() {
+    setState(() => _periodoSelecionado = null);
+    _recarregar();
+  }
+
+  String _formatarDataCurta(DateTime data) {
+    return '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
   }
 
   Future<void> _abrirTela(Widget tela) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => tela));
     _recarregar();
+  }
+
+  Future<void> _sair() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sair'),
+        content: const Text('Deseja sair da conta da oficina?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sair')),
+        ],
+      ),
+    );
+    if (confirmar == true) {
+      await _authService.sair();
+      // O AuthGate detecta o logout automaticamente e volta para o Login.
+    }
   }
 
   @override
@@ -44,35 +93,74 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('GestãoCAR'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(Icons.car_repair, color: Colors.white),
+            SizedBox(width: 8),
+            Text('GestãoCAR'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: estaEscuro ? 'Tema claro' : 'Tema escuro',
             icon: Icon(estaEscuro ? Icons.light_mode : Icons.dark_mode),
             onPressed: () {
-              AppTheme.modoTema.value =
-                  estaEscuro ? ThemeMode.light : ThemeMode.dark;
+              AppTheme.modoTema.value = estaEscuro ? ThemeMode.light : ThemeMode.dark;
             },
+          ),
+          IconButton(
+            tooltip: 'Sair',
+            icon: const Icon(Icons.logout),
+            onPressed: _sair,
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _abrirTela(const AtendimentoScreen()),
+        icon: const Icon(Icons.add),
+        label: const Text('Novo Atendimento'),
+      ),
       body: RefreshIndicator(
         onRefresh: () async => _recarregar(),
-        child: FutureBuilder<DashboardStats>(
+        child: FutureBuilder<EstatisticasHoje>(
           future: _statsFuture,
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
             final stats = snapshot.data!;
+            final periodo = _periodoSelecionado;
+            final tituloSecao = periodo == null
+                ? 'Hoje'
+                : '${_formatarDataCurta(periodo.start)} - ${_formatarDataCurta(periodo.end)}';
+            final rotuloServicos = periodo == null ? 'Serviços hoje' : 'Serviços no período';
+            final rotuloFaturamento = periodo == null ? 'Faturamento hoje' : 'Faturamento no período';
+
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text(
-                  'Visão geral',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tituloSecao,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    if (periodo != null)
+                      TextButton(
+                        onPressed: _voltarParaHoje,
+                        child: const Text('Voltar para hoje'),
+                      ),
+                    IconButton(
+                      tooltip: 'Filtrar período',
+                      icon: const Icon(Icons.date_range),
+                      onPressed: _abrirSeletorPeriodo,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 4),
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
@@ -82,31 +170,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   childAspectRatio: 1.3,
                   children: [
                     _CartaoIndicador(
-                      titulo: 'Clientes',
-                      valor: stats.totalClientes.toString(),
-                      icone: Icons.people,
-                      cor: AppTheme.corPrimaria,
-                      aoTocar: () => _abrirTela(const ClientesScreen()),
-                    ),
-                    _CartaoIndicador(
-                      titulo: 'Veículos',
-                      valor: stats.totalVeiculos.toString(),
-                      icone: Icons.directions_car,
-                      cor: AppTheme.corSecundaria,
-                      aoTocar: () => _abrirTela(const VeiculosScreen()),
-                    ),
-                    _CartaoIndicador(
-                      titulo: 'Serviços',
-                      valor: stats.totalServicos.toString(),
+                      titulo: rotuloServicos,
+                      valor: stats.servicosHoje.toString(),
                       icone: Icons.build,
-                      cor: AppTheme.corSucesso,
-                      aoTocar: () => _abrirTela(const ServicosScreen()),
+                      cor: AppTheme.corPrimaria,
+                      aoTocar: () => _abrirTela(const OrcamentosScreen()),
+                    ),
+                    _CartaoIndicador(
+                      titulo: rotuloFaturamento,
+                      valor: 'R\$ ${stats.faturamentoHoje.toStringAsFixed(2)}',
+                      icone: Icons.payments,
+                      cor: AppTheme.corSecundaria,
+                      aoTocar: () => _abrirTela(const OrcamentosScreen()),
+                    ),
+                    _CartaoIndicador(
+                      titulo: 'Orçamentos abertos',
+                      valor: stats.orcamentosAbertos.toString(),
+                      icone: Icons.pending_actions,
+                      cor: AppTheme.corAlerta,
+                      aoTocar: () => _abrirTela(const OrcamentosScreen()),
                     ),
                     _CartaoIndicador(
                       titulo: 'Garantias ativas',
-                      valor: '${stats.garantiasAtivas}/${stats.totalGarantias}',
+                      valor: stats.garantiasAtivas.toString(),
                       icone: Icons.verified_user,
-                      cor: AppTheme.corAlerta,
+                      cor: AppTheme.corSucesso,
                       aoTocar: () => _abrirTela(const GarantiasScreen()),
                     ),
                   ],
@@ -118,16 +206,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 _ItemModulo(
-                  icone: Icons.people,
-                  titulo: 'Clientes',
-                  subtitulo: 'Cadastro e histórico de clientes',
-                  aoTocar: () => _abrirTela(const ClientesScreen()),
+                  icone: Icons.assignment,
+                  titulo: 'Atendimento',
+                  subtitulo: 'Registrar orçamento ou serviço (novo)',
+                  aoTocar: () => _abrirTela(const AtendimentoScreen()),
                 ),
                 _ItemModulo(
-                  icone: Icons.directions_car,
-                  titulo: 'Veículos',
-                  subtitulo: 'Cadastro de veículos por cliente',
-                  aoTocar: () => _abrirTela(const VeiculosScreen()),
+                  icone: Icons.request_quote,
+                  titulo: 'Orçamentos',
+                  subtitulo: 'Acompanhar e converter em serviço',
+                  aoTocar: () => _abrirTela(const OrcamentosScreen()),
                 ),
                 _ItemModulo(
                   icone: Icons.build,
@@ -141,6 +229,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   subtitulo: 'Controle de garantias por veículo',
                   aoTocar: () => _abrirTela(const GarantiasScreen()),
                 ),
+                _ItemModulo(
+                  icone: Icons.people,
+                  titulo: 'Clientes',
+                  subtitulo: 'Cadastro automático + manutenção',
+                  aoTocar: () => _abrirTela(const ClientesScreen()),
+                ),
+                _ItemModulo(
+                  icone: Icons.directions_car,
+                  titulo: 'Veículos',
+                  subtitulo: 'Cadastro automático + manutenção',
+                  aoTocar: () => _abrirTela(const VeiculosScreen()),
+                ),
+                const SizedBox(height: 72),
               ],
             );
           },
@@ -181,8 +282,7 @@ class _CartaoIndicador extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 valor,
-                style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.bold, color: cor),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: cor),
               ),
               Text(titulo, style: const TextStyle(color: Colors.black54)),
             ],

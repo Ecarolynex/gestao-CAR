@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "123773740310",
+    "project_id": "gestaocaroficina",
+    "storage_bucket": "gestaocaroficina.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:123773740310:android:88d4d58e022408a6b65c37",
+        "android_client_info": {
+          "package_name": "com.example.gestao_car"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "123773740310-1q8t6dmks6lab9mjb8v110vg7nn4fnu9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFFtV6P_Colw2A3O8xKZ3iIiz7DULQCls"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "123773740310-1q8t6dmks6lab9mjb8v110vg7nn4fnu9.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "123773740310-e1qenogmfnr2p5huhi48pkelj2jmpogi.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.gestaoCar"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,71 +1,45 @@
-import 'package:sqflite/sqflite.dart';
-
-import '../core/database/database_helper.dart';
+import '../core/services/oficina_contexto.dart';
 import '../models/cliente.dart';
 
 class ClienteRepository {
-  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final _colecao = OficinaContexto.colecao('clientes');
 
-  Future<int> inserir(Cliente cliente) async {
-    final db = await _dbHelper.database;
-    return db.insert(DatabaseHelper.tabelaClientes, cliente.toMap());
+  Future<String> inserir(Cliente cliente) async {
+    final doc = await _colecao.add(cliente.toFirestoreMap());
+    return doc.id;
   }
 
-  Future<int> atualizar(Cliente cliente) async {
-    final db = await _dbHelper.database;
-    return db.update(
-      DatabaseHelper.tabelaClientes,
-      cliente.toMap(),
-      where: 'id = ?',
-      whereArgs: [cliente.id],
-    );
+  Future<void> atualizar(Cliente cliente) async {
+    await _colecao.doc(cliente.id).update(cliente.toFirestoreMap());
   }
 
-  Future<int> excluir(int id) async {
-    final db = await _dbHelper.database;
-    return db.delete(
-      DatabaseHelper.tabelaClientes,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+  Future<void> excluir(String id) async {
+    await _colecao.doc(id).delete();
   }
 
-  Future<Cliente?> buscarPorId(int id) async {
-    final db = await _dbHelper.database;
-    final resultado = await db.query(
-      DatabaseHelper.tabelaClientes,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-    if (resultado.isEmpty) return null;
-    return Cliente.fromMap(resultado.first);
+  Future<Cliente?> buscarPorId(String id) async {
+    final doc = await _colecao.doc(id).get();
+    if (!doc.exists) return null;
+    return Cliente.fromFirestore(doc);
   }
 
   Future<List<Cliente>> listarTodos() async {
-    final db = await _dbHelper.database;
-    final resultado = await db.query(
-      DatabaseHelper.tabelaClientes,
-      orderBy: 'nome COLLATE NOCASE ASC',
-    );
-    return resultado.map((map) => Cliente.fromMap(map)).toList();
+    final snapshot = await _colecao.get();
+    final lista = snapshot.docs.map((doc) => Cliente.fromFirestore(doc)).toList();
+    lista.sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
+    return lista;
   }
 
   Future<List<Cliente>> pesquisar(String termo) async {
-    final db = await _dbHelper.database;
-    final resultado = await db.query(
-      DatabaseHelper.tabelaClientes,
-      where: 'nome LIKE ? OR telefone LIKE ?',
-      whereArgs: ['%$termo%', '%$termo%'],
-      orderBy: 'nome COLLATE NOCASE ASC',
-    );
-    return resultado.map((map) => Cliente.fromMap(map)).toList();
+    final todos = await listarTodos();
+    final termoBusca = termo.toLowerCase();
+    return todos
+        .where((c) => c.nome.toLowerCase().contains(termoBusca) || c.telefone.contains(termo))
+        .toList();
   }
 
   Future<int> contarTotal() async {
-    final db = await _dbHelper.database;
-    final resultado = await db.rawQuery(
-      'SELECT COUNT(*) as total FROM ${DatabaseHelper.tabelaClientes}',
-    );
-    return Sqflite.firstIntValue(resultado) ?? 0;
+    final snapshot = await _colecao.get();
+    return snapshot.docs.length;
   }
 }

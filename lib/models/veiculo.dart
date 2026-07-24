@@ -1,6 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Veiculo {
-  final int? id;
-  final int clienteId;
+  final String? id;
+  final String clienteId;
   final String placa;
   final String marca;
   final String modelo;
@@ -21,10 +23,9 @@ class Veiculo {
     this.observacoes,
   });
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toFirestoreMap() {
     return {
-      'id': id,
-      'cliente_id': clienteId,
+      'clienteId': clienteId,
       'placa': placa,
       'marca': marca,
       'modelo': modelo,
@@ -35,23 +36,24 @@ class Veiculo {
     };
   }
 
-  factory Veiculo.fromMap(Map<String, dynamic> map) {
+  factory Veiculo.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final dados = doc.data()!;
     return Veiculo(
-      id: map['id'] as int?,
-      clienteId: map['cliente_id'] as int,
-      placa: map['placa'] as String,
-      marca: map['marca'] as String,
-      modelo: map['modelo'] as String,
-      ano: map['ano'] as int,
-      cor: map['cor'] as String?,
-      quilometragem: map['quilometragem'] as int?,
-      observacoes: map['observacoes'] as String?,
+      id: doc.id,
+      clienteId: dados['clienteId'] as String,
+      placa: dados['placa'] as String,
+      marca: dados['marca'] as String,
+      modelo: dados['modelo'] as String,
+      ano: dados['ano'] as int,
+      cor: dados['cor'] as String?,
+      quilometragem: dados['quilometragem'] as int?,
+      observacoes: dados['observacoes'] as String?,
     );
   }
 
   Veiculo copyWith({
-    int? id,
-    int? clienteId,
+    String? id,
+    String? clienteId,
     String? placa,
     String? marca,
     String? modelo,

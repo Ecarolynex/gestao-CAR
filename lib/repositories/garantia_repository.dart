@@ -1,81 +1,81 @@
-import 'package:sqflite/sqflite.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../core/database/database_helper.dart';
+import '../core/services/oficina_contexto.dart';
 import '../models/garantia.dart';
+import 'servico_repository.dart';
+import 'veiculo_repository.dart';
 
 class GarantiaRepository {
-  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final _colecao = OficinaContexto.colecao('garantias');
+  final VeiculoRepository _veiculoRepository = VeiculoRepository();
+  final ServicoRepository _servicoRepository = ServicoRepository();
 
-  // JOIN usado em todas as consultas de listagem para trazer placa/modelo
-  // do veículo e o nome do serviço, sem precisar de consultas extras.
-  static const String _selectComJoin = '''
-    SELECT
-      g.id AS id,
-      g.veiculo_id AS veiculo_id,
-      g.servico_id AS servico_id,
-      g.descricao AS descricao,
-      g.data_inicio AS data_inicio,
-      g.prazo_validade_dias AS prazo_validade_dias,
-      g.data_vencimento AS data_vencimento,
-      (v.placa || ' - ' || v.marca || ' ' || v.modelo) AS veiculo_descricao,
-      s.nome AS servico_nome
-    FROM garantias g
-    INNER JOIN veiculos v ON v.id = g.veiculo_id
-    INNER JOIN servicos s ON s.id = g.servico_id
-  ''';
+  /// Cria uma referência de documento com ID novo, sem gravar nada ainda —
+  /// usado para incluir a garantia dentro de uma gravação em lote (batch)
+  /// junto com o atendimento, numa única viagem ao servidor.
+  DocumentReference<Map<String, dynamic>> novaReferencia() => _colecao.doc();
 
-  Future<int> inserir(Garantia garantia) async {
-    final db = await _dbHelper.database;
-    return db.insert(DatabaseHelper.tabelaGarantias, garantia.toMap());
+  Future<String> inserir(Garantia garantia) async {
+    final doc = await _colecao.add(garantia.toFirestoreMap());
+    return doc.id;
   }
 
-  Future<int> atualizar(Garantia garantia) async {
-    final db = await _dbHelper.database;
-    return db.update(
-      DatabaseHelper.tabelaGarantias,
-      garantia.toMap(),
-      where: 'id = ?',
-      whereArgs: [garantia.id],
-    );
+  Future<void> atualizar(Garantia garantia) async {
+    await _colecao.doc(garantia.id).update(garantia.toFirestoreMap());
   }
 
-  Future<int> excluir(int id) async {
-    final db = await _dbHelper.database;
-    return db.delete(
-      DatabaseHelper.tabelaGarantias,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+  Future<void> excluir(String id) async {
+    await _colecao.doc(id).delete();
   }
 
+  /// Lista todas as garantias. As que já têm descrição do veículo/serviço
+  /// gravada (o caso normal) são lidas direto, sem nenhuma consulta extra.
+  /// Registros antigos sem esses campos são decorados na hora e gravados
+  /// de volta, para a próxima leitura já vir pronta.
   Future<List<Garantia>> listarTodas() async {
-    final db = await _dbHelper.database;
-    final resultado = await db.rawQuery('$_selectComJoin ORDER BY g.data_vencimento ASC');
-    return resultado.map((map) => Garantia.fromMap(map)).toList();
+    final snapshot = await _colecao.get();
+    final garantias = snapshot.docs.map((doc) => Garantia.fromFirestore(doc)).toList();
+
+    final resultado = <Garantia>[];
+    for (final g in garantias) {
+      resultado.add(g.precisaDecoracaoLegado ? await _decorarLegadoEGravar(g) : g);
+    }
+
+    resultado.sort((a, b) => a.dataVencimento.compareTo(b.dataVencimento));
+    return resultado;
   }
 
-  Future<List<Garantia>> listarPorVeiculo(int veiculoId) async {
-    final db = await _dbHelper.database;
-    final resultado = await db.rawQuery(
-      '$_selectComJoin WHERE g.veiculo_id = ? ORDER BY g.data_vencimento ASC',
-      [veiculoId],
-    );
-    return resultado.map((map) => Garantia.fromMap(map)).toList();
+  Future<List<Garantia>> listarPorVeiculo(String veiculoId) async {
+    final todas = await listarTodas();
+    return todas.where((g) => g.veiculoId == veiculoId).toList();
   }
 
   Future<int> contarTotal() async {
-    final db = await _dbHelper.database;
-    final resultado = await db.rawQuery(
-      'SELECT COUNT(*) as total FROM ${DatabaseHelper.tabelaGarantias}',
-    );
-    return Sqflite.firstIntValue(resultado) ?? 0;
+    final snapshot = await _colecao.get();
+    return snapshot.docs.length;
   }
 
-  /// Conta quantas garantias estão com status "ativa" (vencimento > 30 dias).
-  /// O cálculo de status é feito em Dart (via Garantia.status) pois depende
-  /// da data atual no momento da consulta.
+  /// Conta as garantias que ainda estão em vigor (não vencidas) — inclui
+  /// tanto as "ativa" quanto as "próxima de vencer" (até 30 dias), já que
+  /// as duas ainda são válidas para o cliente. Antes contava só "ativa",
+  /// então uma garantia a menos de 30 dias do vencimento desaparecia do
+  /// card do dashboard mesmo continuando válida.
   Future<int> contarAtivas() async {
     final todas = await listarTodas();
-    return todas.where((g) => g.status == StatusGarantia.ativa).length;
+    return todas.where((g) => g.status != StatusGarantia.vencida).length;
+  }
+
+  Future<Garantia> _decorarLegadoEGravar(Garantia g) async {
+    final veiculo = await _veiculoRepository.buscarPorId(g.veiculoId);
+    final servico = await _servicoRepository.buscarPorId(g.servicoId);
+
+    final decorada = g.copyComDadosRelacionados(
+      veiculoDescricao:
+          veiculo != null ? '${veiculo.placa} - ${veiculo.marca} ${veiculo.modelo}' : '',
+      servicoNome: servico?.nome ?? '',
+    );
+
+    await _colecao.doc(g.id).update(decorada.toFirestoreMapAgregados());
+    return decorada;
   }
 }

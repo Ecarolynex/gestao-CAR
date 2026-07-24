@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Cliente {
-  final int? id;
+  final String? id;
   final String nome;
   final String telefone;
   final String? email;
@@ -17,32 +19,32 @@ class Cliente {
     this.observacoes,
   });
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toFirestoreMap() {
     return {
-      'id': id,
       'nome': nome,
       'telefone': telefone,
       'email': email,
-      'cpf_cnpj': cpfCnpj,
+      'cpfCnpj': cpfCnpj,
       'endereco': endereco,
       'observacoes': observacoes,
     };
   }
 
-  factory Cliente.fromMap(Map<String, dynamic> map) {
+  factory Cliente.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final dados = doc.data()!;
     return Cliente(
-      id: map['id'] as int?,
-      nome: map['nome'] as String,
-      telefone: map['telefone'] as String,
-      email: map['email'] as String?,
-      cpfCnpj: map['cpf_cnpj'] as String?,
-      endereco: map['endereco'] as String?,
-      observacoes: map['observacoes'] as String?,
+      id: doc.id,
+      nome: dados['nome'] as String,
+      telefone: dados['telefone'] as String,
+      email: dados['email'] as String?,
+      cpfCnpj: dados['cpfCnpj'] as String?,
+      endereco: dados['endereco'] as String?,
+      observacoes: dados['observacoes'] as String?,
     );
   }
 
   Cliente copyWith({
-    int? id,
+    String? id,
     String? nome,
     String? telefone,
     String? email,

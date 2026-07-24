@@ -1,15 +1,20 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 enum StatusGarantia { ativa, proximaVencimento, vencida }
 
 class Garantia {
-  final int? id;
-  final int veiculoId;
-  final int servicoId;
+  final String? id;
+  final String veiculoId;
+  final String servicoId;
   final String descricao;
   final DateTime dataInicio;
   final int prazoValidadeDias;
   final DateTime dataVencimento;
 
-  // Campos auxiliares preenchidos via JOIN na consulta (não persistidos)
+  // Descrição do veículo e nome do serviço: gravados junto ao criar a
+  // garantia (o app já tem essa informação em mãos nesse momento), assim
+  // a tela de Garantias não precisa buscar veículos e serviços de novo
+  // toda vez que abre.
   final String? veiculoDescricao;
   final String? servicoNome;
 
@@ -33,29 +38,54 @@ class Garantia {
     return StatusGarantia.ativa;
   }
 
-  Map<String, dynamic> toMap() {
+  bool get precisaDecoracaoLegado => veiculoDescricao == null;
+
+  Map<String, dynamic> toFirestoreMap() {
     return {
-      'id': id,
-      'veiculo_id': veiculoId,
-      'servico_id': servicoId,
+      'veiculoId': veiculoId,
+      'servicoId': servicoId,
       'descricao': descricao,
-      'data_inicio': dataInicio.toIso8601String(),
-      'prazo_validade_dias': prazoValidadeDias,
-      'data_vencimento': dataVencimento.toIso8601String(),
+      'dataInicio': Timestamp.fromDate(dataInicio),
+      'prazoValidadeDias': prazoValidadeDias,
+      'dataVencimento': Timestamp.fromDate(dataVencimento),
+      'veiculoDescricao': veiculoDescricao,
+      'servicoNome': servicoNome,
     };
   }
 
-  factory Garantia.fromMap(Map<String, dynamic> map) {
+  Map<String, dynamic> toFirestoreMapAgregados() {
+    return {
+      'veiculoDescricao': veiculoDescricao,
+      'servicoNome': servicoNome,
+    };
+  }
+
+  factory Garantia.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final dados = doc.data()!;
     return Garantia(
-      id: map['id'] as int?,
-      veiculoId: map['veiculo_id'] as int,
-      servicoId: map['servico_id'] as int,
-      descricao: map['descricao'] as String,
-      dataInicio: DateTime.parse(map['data_inicio'] as String),
-      prazoValidadeDias: map['prazo_validade_dias'] as int,
-      dataVencimento: DateTime.parse(map['data_vencimento'] as String),
-      veiculoDescricao: map['veiculo_descricao'] as String?,
-      servicoNome: map['servico_nome'] as String?,
+      id: doc.id,
+      veiculoId: dados['veiculoId'] as String,
+      servicoId: dados['servicoId'] as String,
+      descricao: dados['descricao'] as String,
+      dataInicio: (dados['dataInicio'] as Timestamp).toDate(),
+      prazoValidadeDias: dados['prazoValidadeDias'] as int,
+      dataVencimento: (dados['dataVencimento'] as Timestamp).toDate(),
+      veiculoDescricao: dados['veiculoDescricao'] as String?,
+      servicoNome: dados['servicoNome'] as String?,
+    );
+  }
+
+  Garantia copyComDadosRelacionados({String? veiculoDescricao, String? servicoNome}) {
+    return Garantia(
+      id: id,
+      veiculoId: veiculoId,
+      servicoId: servicoId,
+      descricao: descricao,
+      dataInicio: dataInicio,
+      prazoValidadeDias: prazoValidadeDias,
+      dataVencimento: dataVencimento,
+      veiculoDescricao: veiculoDescricao ?? this.veiculoDescricao,
+      servicoNome: servicoNome ?? this.servicoNome,
     );
   }
 }

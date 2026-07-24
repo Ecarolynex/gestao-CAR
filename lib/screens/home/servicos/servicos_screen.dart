@@ -14,6 +14,7 @@ class _ServicosScreenState extends State<ServicosScreen> {
   final ServicoRepository _repository = ServicoRepository();
   final TextEditingController _pesquisaController = TextEditingController();
 
+  List<Servico> _todosServicos = [];
   List<Servico> _servicos = [];
   bool _carregando = true;
 
@@ -31,13 +32,23 @@ class _ServicosScreenState extends State<ServicosScreen> {
 
   Future<void> _carregarServicos() async {
     setState(() => _carregando = true);
-    final termo = _pesquisaController.text.trim();
-    final lista =
-        termo.isEmpty ? await _repository.listarTodos() : await _repository.pesquisar(termo);
+    final lista = await _repository.listarTodos();
     if (!mounted) return;
     setState(() {
-      _servicos = lista;
+      _todosServicos = lista;
       _carregando = false;
+    });
+    _filtrarLocalmente();
+  }
+
+  /// Filtra a lista já carregada, sem ir ao Firestore de novo — é o que
+  /// mantém a busca instantânea enquanto a pessoa digita.
+  void _filtrarLocalmente() {
+    final termo = _pesquisaController.text.trim().toLowerCase();
+    setState(() {
+      _servicos = termo.isEmpty
+          ? _todosServicos
+          : _todosServicos.where((s) => s.nome.toLowerCase().contains(termo)).toList();
     });
   }
 
@@ -91,7 +102,7 @@ class _ServicosScreenState extends State<ServicosScreen> {
                 hintText: 'Pesquisar serviço',
                 prefixIcon: Icon(Icons.search),
               ),
-              onChanged: (_) => _carregarServicos(),
+              onChanged: (_) => _filtrarLocalmente(),
             ),
           ),
           Expanded(
